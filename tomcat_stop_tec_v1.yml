@@ -1,0 +1,39 @@
+---
+- name: Stop Apache Tomcat
+  hosts: tomcat_servers
+  become: true
+  gather_facts: false
+
+  vars:
+    tomcat_user: tomcat
+    tomcat_home: /opt/tomcat
+    tomcat_stop_script: "{{ tomcat_home }}/bin/stop.sh"
+
+  tasks:
+    - name: Check Tomcat shutdown script
+      ansible.builtin.stat:
+        path: "{{ tomcat_stop_script }}"
+      register: stop_script
+
+    - name: Stop Tomcat using tomcat user
+      become_user: "{{ tomcat_user }}"
+      ansible.builtin.command:
+        cmd: sh {{ tomcat_stop_script }}
+      register: tomcat_stop
+      when: stop_script.stat.exists
+
+    - name: Wait until Tomcat process stops
+      ansible.builtin.shell: |
+        pgrep -u {{ tomcat_user }} -f '[o]rg.apache.catalina.startup.Bootstrap'
+      register: tomcat_process
+      retries: 12
+      delay: 5
+      until: tomcat_process.rc != 0
+      changed_when: false
+      failed_when: tomcat_process.rc == 0 and
+                   tomcat_process.attempts == 12
+
+    - name: Confirm Tomcat is stopped
+      ansible.builtin.debug:
+        msg: "Tomcat successfully stopped using {{ tomcat_user }} on {{ inventory_hostname }}."
+
