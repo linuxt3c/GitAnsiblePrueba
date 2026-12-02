@@ -1,6 +1,6 @@
 ---
 - name: Stop Apache Tomcat
-  hosts: tomcat_servers
+  hosts: servidores_web
   become: true
   gather_facts: false
 
